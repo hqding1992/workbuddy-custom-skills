@@ -18,10 +18,17 @@ const STATE = path.join(WORKSPACE, `_state_${DATE}.json`);
 
 // 解析窗口边界为时间戳
 function parseWin(s) {
-  // 支持 "2026-07-26 12:00"
-  const m = s.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
-  if (!m) return null;
-  return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]).getTime();
+  // 优先 ISO："2026-07-26 12:00"
+  const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]).getTime();
+  // 自然语言兜底（自动化 prompt 模板写「昨日12:00」「今日12:00」）：
+  // 基于 DATE 推导，避免正则不匹配返回 null → new Date(null)=1970 → 64 站命中 0（铁律 10）
+  const d = String(DATE).match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (!d) return null;
+  const base = new Date(+d[1], +d[2]-1, +d[3], 12, 0).getTime();
+  if (/昨日|昨天|yesterday/i.test(s)) return base - 86400000;
+  if (/今日|今天|today/i.test(s)) return base;
+  return null;
 }
 const T0 = parseWin(WIN_START);
 const T1 = parseWin(WIN_END);
